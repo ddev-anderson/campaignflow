@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Campaign } from './campaigns/campaign.entity';
+import { CampaignsModule } from './campaigns/campaigns.module';
 import { Contact } from './campaigns/contact.entity';
 import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
@@ -32,6 +33,7 @@ import { WebhookEvent } from './webhooks/webhook-event.entity';
     }),
     RedisModule,
     HealthModule,
+    CampaignsModule,
   ],
 })
 export class AppModule {}
