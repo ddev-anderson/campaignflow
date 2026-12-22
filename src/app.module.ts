@@ -7,6 +7,7 @@ import { Contact } from './campaigns/contact.entity';
 import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { Message } from './messages/message.entity';
+import { MessagesModule } from './messages/messages.module';
 import { RedisModule } from './redis/redis.module';
 import { WebhookEvent } from './webhooks/webhook-event.entity';
 import { WebhooksModule } from './webhooks/webhooks.module';
@@ -35,6 +36,7 @@ import { WebhooksModule } from './webhooks/webhooks.module';
     RedisModule,
     HealthModule,
     CampaignsModule,
+    MessagesModule,
     WebhooksModule,
   ],
 })

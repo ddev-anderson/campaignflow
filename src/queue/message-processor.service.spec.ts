@@ -8,12 +8,14 @@ import {
   ProviderTransientError,
 } from '../provider/provider.errors';
 import { ProviderService } from '../provider/provider.service';
+import { CampaignProgressService } from './campaign-progress.service';
 import { MessageProcessorService } from './message-processor.service';
 import { SendMessageJobData } from './queue.constants';
 
 describe('MessageProcessorService', () => {
   let messageRepository: { findOne: jest.Mock; update: jest.Mock };
   let providerService: { sendMessage: jest.Mock };
+  let campaignProgressService: { completeIfFinished: jest.Mock };
   let service: MessageProcessorService;
 
   const baseMessage = (overrides: Partial<Message> = {}): Message =>
@@ -56,9 +58,11 @@ describe('MessageProcessorService', () => {
       update: jest.fn().mockResolvedValue({ affected: 1 }),
     };
     providerService = { sendMessage: jest.fn() };
+    campaignProgressService = { completeIfFinished: jest.fn().mockResolvedValue(false) };
     service = new MessageProcessorService(
       messageRepository as unknown as Repository<Message>,
       providerService as unknown as ProviderService,
+      campaignProgressService as unknown as CampaignProgressService,
     );
   });
 
@@ -95,6 +99,24 @@ describe('MessageProcessorService', () => {
       failureReason: null,
     });
     expect((changes.attempts as () => string)()).toBe('"attempts" + 1');
+    expect(campaignProgressService.completeIfFinished).toHaveBeenCalledWith('campaign-1');
+    expect(campaignProgressService.completeIfFinished.mock.invocationCallOrder[0]).toBeGreaterThan(
+      messageRepository.update.mock.invocationCallOrder[1],
+    );
+  });
+
+  it('does not fail the send when the campaign completion check fails', async () => {
+    messageRepository.findOne.mockResolvedValue(baseMessage());
+    providerService.sendMessage.mockResolvedValue({ providerMessageId: 'pm_123' });
+    campaignProgressService.completeIfFinished.mockRejectedValue(new Error('db hiccup'));
+
+    await expect(service.process(asJob(buildJob()))).resolves.toBeUndefined();
+    expect(providerService.sendMessage).toHaveBeenCalledTimes(1);
+    expect(messageRepository.update).toHaveBeenNthCalledWith(
+      2,
+      { id: 'message-1', status: MessageStatus.PROCESSING },
+      expect.objectContaining({ status: MessageStatus.SENT }),
+    );
   });
 
   it.each([MessageStatus.SENT, MessageStatus.DELIVERED, MessageStatus.READ, MessageStatus.FAILED])(
@@ -106,6 +128,7 @@ describe('MessageProcessorService', () => {
 
       expect(providerService.sendMessage).not.toHaveBeenCalled();
       expect(messageRepository.update).not.toHaveBeenCalled();
+      expect(campaignProgressService.completeIfFinished).not.toHaveBeenCalled();
     },
   );
 
@@ -170,6 +193,7 @@ describe('MessageProcessorService', () => {
       });
       expect((changes.attempts as () => string)()).toBe('"attempts" + 1');
       expect(job.moveToDelayed).not.toHaveBeenCalled();
+      expect(campaignProgressService.completeIfFinished).not.toHaveBeenCalled();
     });
 
     it('marks the message as failed on the last allowed attempt', async () => {
@@ -189,6 +213,7 @@ describe('MessageProcessorService', () => {
         failureReason: 'provider_unavailable',
       });
       expect((changes.attempts as () => string)()).toBe('"attempts" + 1');
+      expect(campaignProgressService.completeIfFinished).toHaveBeenCalledWith('campaign-1');
     });
 
     it('treats unexpected errors as retryable failures', async () => {
@@ -239,6 +264,7 @@ describe('MessageProcessorService', () => {
       });
       expect((changes.attempts as () => string)()).toBe('"attempts" + 1');
       expect(job.moveToDelayed).not.toHaveBeenCalled();
+      expect(campaignProgressService.completeIfFinished).toHaveBeenCalledWith('campaign-1');
     });
   });
 
@@ -257,6 +283,7 @@ describe('MessageProcessorService', () => {
         { status: MessageStatus.PENDING },
       );
       expect(job.moveToDelayed).toHaveBeenCalledWith(1_002_500, 'lock-token');
+      expect(campaignProgressService.completeIfFinished).not.toHaveBeenCalled();
     });
 
     it('rolls the message back to pending and rethrows when no lock token is available', async () => {

@@ -8,6 +8,7 @@ import { MessageStatus } from '../messages/message.enums';
 import { CircuitOpenError, ProviderPermanentError } from '../provider/provider.errors';
 import { ProviderService } from '../provider/provider.service';
 import { ProviderSendResult } from '../provider/provider.types';
+import { CampaignProgressService } from './campaign-progress.service';
 import { SendMessageJobData } from './queue.constants';
 
 const TERMINAL_STATUSES: ReadonlySet<MessageStatus> = new Set([
@@ -24,6 +25,7 @@ export class MessageProcessorService {
   constructor(
     @InjectRepository(Message) private readonly messageRepository: Repository<Message>,
     private readonly providerService: ProviderService,
+    private readonly campaignProgressService: CampaignProgressService,
   ) {}
 
   async process(job: Job<SendMessageJobData>, token?: string): Promise<void> {
@@ -66,7 +68,7 @@ export class MessageProcessorService {
         body,
       });
     } catch (error) {
-      return this.handleProviderFailure(job, token, message.id, error);
+      return this.handleProviderFailure(job, token, message.id, message.campaignId, error);
     }
 
     await this.messageRepository.update(
@@ -81,12 +83,27 @@ export class MessageProcessorService {
     );
 
     this.logger.debug(`Message ${message.id} sent as ${result.providerMessageId}`);
+    await this.tryCompleteCampaign(message.campaignId);
+  }
+
+  private async tryCompleteCampaign(campaignId: string): Promise<void> {
+    try {
+      await this.campaignProgressService.completeIfFinished(campaignId);
+    } catch (error) {
+      // Não deixa uma falha secundária de acompanhamento provocar reenvio da mensagem.
+      this.logger.warn(
+        `Could not update campaign ${campaignId} completion status: ${
+          error instanceof Error ? error.message : 'unknown error'
+        }`,
+      );
+    }
   }
 
   private async handleProviderFailure(
     job: Job<SendMessageJobData>,
     token: string | undefined,
     messageId: string,
+    campaignId: string,
     error: unknown,
   ): Promise<never> {
     // Circuito aberto: nenhuma chamada foi feita ao provedor, então a tentativa
@@ -123,6 +140,7 @@ export class MessageProcessorService {
       );
 
       this.logger.warn(`Message ${messageId} permanently failed: ${failureReason}`);
+      await this.tryCompleteCampaign(campaignId);
       throw new UnrecoverableError(failureReason);
     }
 
@@ -144,6 +162,10 @@ export class MessageProcessorService {
       `Message ${messageId} attempt ${currentAttempt}/${maxAttempts} failed: ${failureReason}` +
         (isLastAttempt ? ' (no retries left)' : ''),
     );
+
+    if (isLastAttempt) {
+      await this.tryCompleteCampaign(campaignId);
+    }
 
     throw error instanceof Error ? error : new Error(failureReason);
   }
