@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.log
+test
+coverage
+.eslintrc.js
+.prettierrc
+.prettierignore
+README.md
