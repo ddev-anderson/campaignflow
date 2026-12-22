@@ -1,5 +1,15 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiBody,
   ApiConflictResponse,
@@ -11,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Campaign } from './campaign.entity';
+import { CampaignStartService, StartCampaignResponse } from './campaign-start.service';
 import { AddContactsResponse, CampaignsService } from './campaigns.service';
 import { AddContactsDto } from './dto/add-contacts.dto';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
@@ -28,7 +39,10 @@ const CAMPAIGN_EXAMPLE = {
 @ApiTags('campaigns')
 @Controller('campaigns')
 export class CampaignsController {
-  constructor(private readonly campaignsService: CampaignsService) {}
+  constructor(
+    private readonly campaignsService: CampaignsService,
+    private readonly campaignStartService: CampaignStartService,
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Cria uma campanha em estado draft' })
@@ -110,5 +124,33 @@ export class CampaignsController {
     @Body() dto: AddContactsDto,
   ): Promise<AddContactsResponse> {
     return this.campaignsService.addContacts(id, dto);
+  }
+
+  @Post(':id/start')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Inicia o processamento assíncrono da campanha',
+    description:
+      'Cria uma mensagem pending por contato válido, muda a campanha para processing e publica um job individual por mensagem na fila BullMQ. A resposta não aguarda o envio. Iniciar novamente retorna 409.',
+  })
+  @ApiParam({ name: 'id', description: 'ID da campanha (UUID)', format: 'uuid' })
+  @ApiAcceptedResponse({
+    description: 'Campanha iniciada; mensagens serão processadas em background',
+    schema: {
+      example: {
+        campaignId: '3f1c2a9e-8b7d-4c6f-9a1e-2d3c4b5a6f70',
+        status: 'processing',
+        totalContacts: 3,
+        validContacts: 2,
+        messagesCreated: 2,
+        jobsEnqueued: 2,
+      },
+    },
+  })
+  @ApiBadRequestResponse({ description: 'Campanha sem contatos válidos' })
+  @ApiNotFoundResponse({ description: 'Campanha não encontrada' })
+  @ApiConflictResponse({ description: 'Campanha já foi iniciada' })
+  start(@Param('id', ParseUUIDPipe) id: string): Promise<StartCampaignResponse> {
+    return this.campaignStartService.start(id);
   }
 }
