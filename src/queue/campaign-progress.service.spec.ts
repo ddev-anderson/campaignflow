@@ -41,7 +41,6 @@ describe('CampaignProgressService', () => {
     expect(condition).toContain('NOT EXISTS');
     expect(condition).toContain('"active_message"."status" IN (:...activeStatuses)');
     expect(parameters).toEqual({
-      campaignId: 'campaign-1',
       activeStatuses: [MessageStatus.PENDING, MessageStatus.PROCESSING],
     });
   });
