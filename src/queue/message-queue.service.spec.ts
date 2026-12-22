@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
 import { Message } from '../messages/message.entity';
-import { MessageQueueService } from './message-queue.service';
+import { buildDefaultJobOptions, MessageQueueService } from './message-queue.service';
 import { MESSAGE_QUEUE_NAME, SEND_MESSAGE_JOB_NAME } from './queue.constants';
 
 describe('MessageQueueService', () => {
@@ -103,5 +103,39 @@ describe('MessageQueueService', () => {
 
   it('uses the expected queue name constant', () => {
     expect(MESSAGE_QUEUE_NAME).toBe('messages');
+  });
+});
+
+describe('buildDefaultJobOptions', () => {
+  const configWith = (values: Record<string, unknown>) =>
+    ({
+      get: jest.fn((key: string, fallback: unknown) => (key in values ? values[key] : fallback)),
+    }) as unknown as ConfigService;
+
+  it('configures native BullMQ attempts and exponential backoff from the environment', () => {
+    const options = buildDefaultJobOptions(
+      configWith({ MESSAGE_MAX_ATTEMPTS: 5, RETRY_BACKOFF_MS: 750 }),
+    );
+
+    expect(options).toEqual({
+      attempts: 5,
+      backoff: { type: 'exponential', delay: 750 },
+      removeOnComplete: true,
+      removeOnFail: { count: 1000 },
+    });
+  });
+
+  it('uses safe defaults when values are missing or invalid', () => {
+    expect(buildDefaultJobOptions(configWith({}))).toMatchObject({
+      attempts: 4,
+      backoff: { type: 'exponential', delay: 1000 },
+    });
+
+    expect(
+      buildDefaultJobOptions(configWith({ MESSAGE_MAX_ATTEMPTS: 0, RETRY_BACKOFF_MS: -10 })),
+    ).toMatchObject({
+      attempts: 1,
+      backoff: { type: 'exponential', delay: 1 },
+    });
   });
 });

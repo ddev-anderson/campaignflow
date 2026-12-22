@@ -1,11 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Job, UnrecoverableError } from 'bullmq';
+import { DelayedError, Job, UnrecoverableError } from 'bullmq';
 import { In, Repository } from 'typeorm';
 import { renderTemplate } from '../common/template.util';
 import { Message } from '../messages/message.entity';
 import { MessageStatus } from '../messages/message.enums';
+import { CircuitOpenError, ProviderPermanentError } from '../provider/provider.errors';
 import { ProviderService } from '../provider/provider.service';
+import { ProviderSendResult } from '../provider/provider.types';
 import { SendMessageJobData } from './queue.constants';
 
 const TERMINAL_STATUSES: ReadonlySet<MessageStatus> = new Set([
@@ -24,7 +26,7 @@ export class MessageProcessorService {
     private readonly providerService: ProviderService,
   ) {}
 
-  async process(job: Job<SendMessageJobData>, _token?: string): Promise<void> {
+  async process(job: Job<SendMessageJobData>, token?: string): Promise<void> {
     const { messageId } = job.data;
 
     const message = await this.messageRepository.findOne({
@@ -56,30 +58,63 @@ export class MessageProcessorService {
       return;
     }
 
+    let result: ProviderSendResult;
+
     try {
-      const result = await this.providerService.sendMessage({
+      result = await this.providerService.sendMessage({
         to: message.contact.phone ?? '',
         body,
       });
+    } catch (error) {
+      return this.handleProviderFailure(job, token, message.id, error);
+    }
 
+    await this.messageRepository.update(
+      { id: message.id, status: MessageStatus.PROCESSING },
+      {
+        status: MessageStatus.SENT,
+        attempts: () => '"attempts" + 1',
+        providerMessageId: result.providerMessageId,
+        sentAt: new Date(),
+        failureReason: null,
+      },
+    );
+
+    this.logger.debug(`Message ${message.id} sent as ${result.providerMessageId}`);
+  }
+
+  private async handleProviderFailure(
+    job: Job<SendMessageJobData>,
+    token: string | undefined,
+    messageId: string,
+    error: unknown,
+  ): Promise<never> {
+    // Circuito aberto: nenhuma chamada foi feita ao provedor, então a tentativa
+    // não é consumida. O job é movido para delayed manualmente no BullMQ.
+    if (error instanceof CircuitOpenError) {
       await this.messageRepository.update(
-        { id: message.id, status: MessageStatus.PROCESSING },
-        {
-          status: MessageStatus.SENT,
-          attempts: () => '"attempts" + 1',
-          providerMessageId: result.providerMessageId,
-          sentAt: new Date(),
-          failureReason: null,
-        },
+        { id: messageId, status: MessageStatus.PROCESSING },
+        { status: MessageStatus.PENDING },
       );
 
-      this.logger.debug(`Message ${message.id} sent as ${result.providerMessageId}`);
-    } catch (error) {
-      const failureReason =
-        error instanceof Error && error.message ? error.message : 'unknown_provider_error';
+      if (!token) {
+        throw error;
+      }
 
+      const delayMs = Math.max(1, Math.ceil(error.retryAfterMs));
+      await job.moveToDelayed(Date.now() + delayMs, token);
+      throw new DelayedError();
+    }
+
+    const failureReason =
+      error instanceof Error && error.message.trim() !== ''
+        ? error.message
+        : 'unknown_provider_error';
+
+    // Erro permanente: registra a falha e impede novas tentativas no BullMQ.
+    if (error instanceof ProviderPermanentError || error instanceof UnrecoverableError) {
       await this.messageRepository.update(
-        { id: message.id, status: MessageStatus.PROCESSING },
+        { id: messageId, status: MessageStatus.PROCESSING },
         {
           status: MessageStatus.FAILED,
           attempts: () => '"attempts" + 1',
@@ -87,8 +122,29 @@ export class MessageProcessorService {
         },
       );
 
-      this.logger.warn(`Message ${message.id} failed: ${failureReason}`);
-      throw error instanceof Error ? error : new Error(failureReason);
+      this.logger.warn(`Message ${messageId} permanently failed: ${failureReason}`);
+      throw new UnrecoverableError(failureReason);
     }
+
+    // Erro transitório (ou inesperado): o BullMQ controla tentativas e backoff.
+    const maxAttempts = Math.max(1, Number(job.opts.attempts ?? 1));
+    const currentAttempt = job.attemptsMade + 1;
+    const isLastAttempt = currentAttempt >= maxAttempts;
+
+    await this.messageRepository.update(
+      { id: messageId, status: MessageStatus.PROCESSING },
+      {
+        status: isLastAttempt ? MessageStatus.FAILED : MessageStatus.PENDING,
+        attempts: () => '"attempts" + 1',
+        failureReason,
+      },
+    );
+
+    this.logger.warn(
+      `Message ${messageId} attempt ${currentAttempt}/${maxAttempts} failed: ${failureReason}` +
+        (isLastAttempt ? ' (no retries left)' : ''),
+    );
+
+    throw error instanceof Error ? error : new Error(failureReason);
   }
 }

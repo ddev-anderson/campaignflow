@@ -1,12 +1,17 @@
-import { Job, UnrecoverableError } from 'bullmq';
+import { DelayedError, Job, UnrecoverableError } from 'bullmq';
 import { In, Repository } from 'typeorm';
 import { Message } from '../messages/message.entity';
 import { MessageStatus } from '../messages/message.enums';
+import {
+  CircuitOpenError,
+  ProviderPermanentError,
+  ProviderTransientError,
+} from '../provider/provider.errors';
 import { ProviderService } from '../provider/provider.service';
 import { MessageProcessorService } from './message-processor.service';
 import { SendMessageJobData } from './queue.constants';
 
-describe('MessageProcessorService (base flow)', () => {
+describe('MessageProcessorService', () => {
   let messageRepository: { findOne: jest.Mock; update: jest.Mock };
   let providerService: { sendMessage: jest.Mock };
   let service: MessageProcessorService;
@@ -34,14 +39,16 @@ describe('MessageProcessorService (base flow)', () => {
       ...overrides,
     }) as unknown as Message;
 
-  const buildJob = (overrides: Partial<Job<SendMessageJobData>> = {}) =>
-    ({
-      id: 'message-message-1',
-      data: { messageId: 'message-1' },
-      opts: { attempts: 1 },
-      attemptsMade: 0,
-      ...overrides,
-    }) as unknown as Job<SendMessageJobData>;
+  const buildJob = (options: { attempts?: number; attemptsMade?: number } = {}) => ({
+    id: 'message-message-1',
+    data: { messageId: 'message-1' },
+    opts: { attempts: options.attempts ?? 1 },
+    attemptsMade: options.attemptsMade ?? 0,
+    moveToDelayed: jest.fn().mockResolvedValue(undefined),
+  });
+
+  const asJob = (job: ReturnType<typeof buildJob>): Job<SendMessageJobData> =>
+    job as unknown as Job<SendMessageJobData>;
 
   beforeEach(() => {
     messageRepository = {
@@ -55,12 +62,15 @@ describe('MessageProcessorService (base flow)', () => {
     );
   });
 
-  it('renders the template, calls the provider and marks the message as sent', async () => {
-    const message = baseMessage();
-    messageRepository.findOne.mockResolvedValue(message);
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('renders the template, calls the provider and marks the message as sent with attempts incremented', async () => {
+    messageRepository.findOne.mockResolvedValue(baseMessage());
     providerService.sendMessage.mockResolvedValue({ providerMessageId: 'pm_123' });
 
-    await service.process(buildJob());
+    await service.process(asJob(buildJob({ attempts: 3 })), 'lock-token');
 
     expect(messageRepository.findOne).toHaveBeenCalledWith({
       where: { id: 'message-1' },
@@ -92,17 +102,31 @@ describe('MessageProcessorService (base flow)', () => {
     async (status) => {
       messageRepository.findOne.mockResolvedValue(baseMessage({ status }));
 
-      await service.process(buildJob());
+      await service.process(asJob(buildJob()));
 
       expect(providerService.sendMessage).not.toHaveBeenCalled();
       expect(messageRepository.update).not.toHaveBeenCalled();
     },
   );
 
+  it('processes messages that are still marked as processing (e.g. stalled job recovery)', async () => {
+    messageRepository.findOne.mockResolvedValue(baseMessage({ status: MessageStatus.PROCESSING }));
+    providerService.sendMessage.mockResolvedValue({ providerMessageId: 'pm_recovered' });
+
+    await service.process(asJob(buildJob()));
+
+    expect(providerService.sendMessage).toHaveBeenCalled();
+    expect(messageRepository.update).toHaveBeenNthCalledWith(
+      2,
+      { id: 'message-1', status: MessageStatus.PROCESSING },
+      expect.objectContaining({ status: MessageStatus.SENT }),
+    );
+  });
+
   it('throws an UnrecoverableError when the message does not exist', async () => {
     messageRepository.findOne.mockResolvedValue(null);
 
-    await expect(service.process(buildJob())).rejects.toThrow(UnrecoverableError);
+    await expect(service.process(asJob(buildJob()))).rejects.toThrow(UnrecoverableError);
     expect(providerService.sendMessage).not.toHaveBeenCalled();
   });
 
@@ -111,7 +135,7 @@ describe('MessageProcessorService (base flow)', () => {
       baseMessage({ campaign: undefined as unknown as Message['campaign'] }),
     );
 
-    await expect(service.process(buildJob())).rejects.toThrow(UnrecoverableError);
+    await expect(service.process(asJob(buildJob()))).rejects.toThrow(UnrecoverableError);
     expect(providerService.sendMessage).not.toHaveBeenCalled();
   });
 
@@ -119,23 +143,135 @@ describe('MessageProcessorService (base flow)', () => {
     messageRepository.findOne.mockResolvedValue(baseMessage());
     messageRepository.update.mockResolvedValueOnce({ affected: 0 });
 
-    await service.process(buildJob());
+    await service.process(asJob(buildJob()));
 
     expect(providerService.sendMessage).not.toHaveBeenCalled();
     expect(messageRepository.update).toHaveBeenCalledTimes(1);
   });
 
-  it('records the failure reason and persists a failed status while the provider call throws', async () => {
-    messageRepository.findOne.mockResolvedValue(baseMessage());
-    providerService.sendMessage.mockRejectedValue(new Error('invalid_number'));
+  describe('transient failures (native BullMQ retry)', () => {
+    it('returns the message to pending and rethrows the error when attempts remain', async () => {
+      messageRepository.findOne.mockResolvedValue(baseMessage());
+      providerService.sendMessage.mockRejectedValue(
+        new ProviderTransientError('provider_unavailable', 503),
+      );
+      const job = buildJob({ attempts: 3, attemptsMade: 0 });
 
-    await expect(service.process(buildJob())).rejects.toThrow('invalid_number');
+      const error = await service.process(asJob(job), 'lock-token').catch((caught) => caught);
 
-    const [, changes] = messageRepository.update.mock.calls[1];
-    expect(changes).toMatchObject({
-      status: MessageStatus.FAILED,
-      failureReason: 'invalid_number',
+      // O erro não é UnrecoverableError: o BullMQ irá repetir o job.
+      expect(error).toBeInstanceOf(ProviderTransientError);
+      expect(error).not.toBeInstanceOf(UnrecoverableError);
+
+      const [, changes] = messageRepository.update.mock.calls[1];
+      expect(changes).toMatchObject({
+        status: MessageStatus.PENDING,
+        failureReason: 'provider_unavailable',
+      });
+      expect((changes.attempts as () => string)()).toBe('"attempts" + 1');
+      expect(job.moveToDelayed).not.toHaveBeenCalled();
     });
-    expect((changes.attempts as () => string)()).toBe('"attempts" + 1');
+
+    it('marks the message as failed on the last allowed attempt', async () => {
+      messageRepository.findOne.mockResolvedValue(baseMessage());
+      providerService.sendMessage.mockRejectedValue(
+        new ProviderTransientError('provider_unavailable', 503),
+      );
+      const job = buildJob({ attempts: 3, attemptsMade: 2 });
+
+      await expect(service.process(asJob(job), 'lock-token')).rejects.toThrow(
+        ProviderTransientError,
+      );
+
+      const [, changes] = messageRepository.update.mock.calls[1];
+      expect(changes).toMatchObject({
+        status: MessageStatus.FAILED,
+        failureReason: 'provider_unavailable',
+      });
+      expect((changes.attempts as () => string)()).toBe('"attempts" + 1');
+    });
+
+    it('treats unexpected errors as retryable failures', async () => {
+      messageRepository.findOne.mockResolvedValue(baseMessage());
+      providerService.sendMessage.mockRejectedValue(new Error('boom'));
+      const job = buildJob({ attempts: 2, attemptsMade: 0 });
+
+      await expect(service.process(asJob(job))).rejects.toThrow('boom');
+
+      const [, changes] = messageRepository.update.mock.calls[1];
+      expect(changes).toMatchObject({
+        status: MessageStatus.PENDING,
+        failureReason: 'boom',
+      });
+    });
+
+    it('normalizes non-Error rejections', async () => {
+      messageRepository.findOne.mockResolvedValue(baseMessage());
+      providerService.sendMessage.mockRejectedValue('weird');
+      const job = buildJob({ attempts: 2, attemptsMade: 1 });
+
+      await expect(service.process(asJob(job))).rejects.toThrow('unknown_provider_error');
+
+      const [, changes] = messageRepository.update.mock.calls[1];
+      expect(changes).toMatchObject({
+        status: MessageStatus.FAILED,
+        failureReason: 'unknown_provider_error',
+      });
+    });
+  });
+
+  describe('permanent failures', () => {
+    it('marks the message as failed and throws UnrecoverableError without retrying', async () => {
+      messageRepository.findOne.mockResolvedValue(baseMessage());
+      providerService.sendMessage.mockRejectedValue(
+        new ProviderPermanentError('invalid_number', 400),
+      );
+      const job = buildJob({ attempts: 4, attemptsMade: 0 });
+
+      await expect(service.process(asJob(job), 'lock-token')).rejects.toBeInstanceOf(
+        UnrecoverableError,
+      );
+
+      const [, changes] = messageRepository.update.mock.calls[1];
+      expect(changes).toMatchObject({
+        status: MessageStatus.FAILED,
+        failureReason: 'invalid_number',
+      });
+      expect((changes.attempts as () => string)()).toBe('"attempts" + 1');
+      expect(job.moveToDelayed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('open circuit breaker', () => {
+    it('defers the job without consuming an attempt when the circuit is open', async () => {
+      jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+      messageRepository.findOne.mockResolvedValue(baseMessage());
+      providerService.sendMessage.mockRejectedValue(new CircuitOpenError(2500));
+      const job = buildJob({ attempts: 4, attemptsMade: 1 });
+
+      await expect(service.process(asJob(job), 'lock-token')).rejects.toBeInstanceOf(DelayedError);
+
+      expect(messageRepository.update).toHaveBeenNthCalledWith(
+        2,
+        { id: 'message-1', status: MessageStatus.PROCESSING },
+        { status: MessageStatus.PENDING },
+      );
+      expect(job.moveToDelayed).toHaveBeenCalledWith(1_002_500, 'lock-token');
+    });
+
+    it('rolls the message back to pending and rethrows when no lock token is available', async () => {
+      messageRepository.findOne.mockResolvedValue(baseMessage());
+      providerService.sendMessage.mockRejectedValue(new CircuitOpenError(2500));
+      const job = buildJob({ attempts: 4, attemptsMade: 0 });
+
+      await expect(service.process(asJob(job))).rejects.toBeInstanceOf(CircuitOpenError);
+
+      expect(messageRepository.update).toHaveBeenNthCalledWith(
+        2,
+        { id: 'message-1', status: MessageStatus.PROCESSING },
+        { status: MessageStatus.PENDING },
+      );
+      expect(job.moveToDelayed).not.toHaveBeenCalled();
+    });
   });
 });

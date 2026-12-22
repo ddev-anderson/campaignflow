@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Queue } from 'bullmq';
+import { JobsOptions, Queue } from 'bullmq';
 import { Repository } from 'typeorm';
 import { getRedisConnectionOptions } from '../config/redis.config';
 import { Message } from '../messages/message.entity';
@@ -11,6 +11,22 @@ import {
   SEND_MESSAGE_JOB_NAME,
   SendMessageJobData,
 } from './queue.constants';
+
+/**
+ * Opções padrão dos jobs. Retry e backoff são delegados ao BullMQ (tentativas
+ * nativas), sem mecanismo de retry paralelo na aplicação.
+ */
+export function buildDefaultJobOptions(configService: ConfigService): JobsOptions {
+  const attempts = Math.max(1, Number(configService.get<number>('MESSAGE_MAX_ATTEMPTS', 4)));
+  const backoffDelay = Math.max(1, Number(configService.get<number>('RETRY_BACKOFF_MS', 1000)));
+
+  return {
+    attempts,
+    backoff: { type: 'exponential', delay: backoffDelay },
+    removeOnComplete: true,
+    removeOnFail: { count: 1000 },
+  };
+}
 
 @Injectable()
 export class MessageQueueService implements OnModuleInit, OnModuleDestroy {
@@ -25,10 +41,7 @@ export class MessageQueueService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.queue = new Queue<SendMessageJobData>(MESSAGE_QUEUE_NAME, {
       connection: getRedisConnectionOptions(this.configService),
-      defaultJobOptions: {
-        removeOnComplete: true,
-        removeOnFail: { count: 1000 },
-      },
+      defaultJobOptions: buildDefaultJobOptions(this.configService),
     });
 
     this.queue.on('error', (error: Error) => {
