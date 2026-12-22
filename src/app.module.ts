@@ -9,6 +9,7 @@ import { HealthModule } from './health/health.module';
 import { Message } from './messages/message.entity';
 import { RedisModule } from './redis/redis.module';
 import { WebhookEvent } from './webhooks/webhook-event.entity';
+import { WebhooksModule } from './webhooks/webhooks.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { WebhookEvent } from './webhooks/webhook-event.entity';
     RedisModule,
     HealthModule,
     CampaignsModule,
+    WebhooksModule,
   ],
 })
 export class AppModule {}
