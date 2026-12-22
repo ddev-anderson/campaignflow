@@ -1,9 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { Campaign } from './campaigns/campaign.entity';
+import { Contact } from './campaigns/contact.entity';
 import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
+import { Message } from './messages/message.entity';
 import { RedisModule } from './redis/redis.module';
+import { WebhookEvent } from './webhooks/webhook-event.entity';
 
 @Module({
   imports: [
@@ -18,7 +22,7 @@ import { RedisModule } from './redis/redis.module';
       useFactory: (config: ConfigService) => ({
         type: 'postgres',
         url: config.getOrThrow<string>('DATABASE_URL'),
-        autoLoadEntities: true,
+        entities: [Campaign, Contact, Message, WebhookEvent],
         synchronize: false,
         migrationsRun: false,
         ssl: config.get<boolean>('DB_SSL', false) ? { rejectUnauthorized: false } : false,
