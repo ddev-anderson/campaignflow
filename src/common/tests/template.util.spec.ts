@@ -1,4 +1,4 @@
-import { extractTemplateVariables, renderTemplate } from './template.util';
+import { extractTemplateVariables, renderTemplate } from '../template.util';
 
 describe('template.util', () => {
   describe('extractTemplateVariables', () => {

@@ -1,12 +1,12 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { Message } from '../messages/message.entity';
-import { MessageStatus } from '../messages/message.enums';
-import { MessageQueueService } from '../queue/message-queue.service';
-import { Campaign } from './campaign.entity';
-import { CampaignStatus, ContactValidationStatus } from './campaign.enums';
-import { CampaignStartService } from './campaign-start.service';
-import { Contact } from './contact.entity';
+import { Message } from '../../messages/message.entity';
+import { MessageStatus } from '../../messages/message.enums';
+import { MessageQueueService } from '../../queue/message-queue.service';
+import { Campaign } from '../campaign.entity';
+import { CampaignStatus, ContactValidationStatus } from '../campaign.enums';
+import { CampaignStartService } from '../campaign-start.service';
+import { Contact } from '../contact.entity';
 
 describe('CampaignStartService', () => {
   let txCampaignRepository: { findOne: jest.Mock; save: jest.Mock };

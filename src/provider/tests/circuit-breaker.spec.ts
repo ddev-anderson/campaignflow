@@ -1,4 +1,4 @@
-import { CircuitBreaker, CircuitState } from './circuit-breaker';
+import { CircuitBreaker, CircuitState } from '../circuit-breaker';
 
 describe('CircuitBreaker', () => {
   let now: number;

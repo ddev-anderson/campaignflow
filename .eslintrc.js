@@ -12,7 +12,7 @@ module.exports = {
     node: true,
     jest: true,
   },
-  ignorePatterns: ['.eslintrc.js', 'dist', 'coverage', 'node_modules', 'test/jest-integration.json'],
+  ignorePatterns: ['.eslintrc.js', 'dist', 'coverage', 'node_modules'],
   rules: {
     '@typescript-eslint/explicit-function-return-type': 'off',
     '@typescript-eslint/explicit-module-boundary-types': 'off',
@@ -24,7 +24,7 @@ module.exports = {
   },
   overrides: [
     {
-      files: ['**/*.spec.ts', 'test/**/*.ts'],
+      files: ['**/tests/**/*.ts'],
       rules: {
         '@typescript-eslint/no-explicit-any': 'off',
         '@typescript-eslint/no-non-null-assertion': 'off',

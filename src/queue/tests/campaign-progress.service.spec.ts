@@ -1,8 +1,8 @@
 import { Repository } from 'typeorm';
-import { Campaign } from '../campaigns/campaign.entity';
-import { CampaignStatus } from '../campaigns/campaign.enums';
-import { MessageStatus } from '../messages/message.enums';
-import { CampaignProgressService } from './campaign-progress.service';
+import { Campaign } from '../../campaigns/campaign.entity';
+import { CampaignStatus } from '../../campaigns/campaign.enums';
+import { MessageStatus } from '../../messages/message.enums';
+import { CampaignProgressService } from '../campaign-progress.service';
 
 describe('CampaignProgressService', () => {
   let queryBuilder: Record<string, jest.Mock>;

@@ -1,6 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { ListMessagesQueryDto } from './list-messages-query.dto';
+import { ListMessagesQueryDto } from '../dto/list-messages-query.dto';
 
 async function validateQuery(query: Record<string, unknown>) {
   const dto = plainToInstance(ListMessagesQueryDto, query);

@@ -1,12 +1,12 @@
 import { NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { Message } from '../messages/message.entity';
-import { MessageStatus } from '../messages/message.enums';
-import { ProviderWebhookDto } from './dto/provider-webhook.dto';
-import { PROVIDER_REPORTED_FAILED_REASON } from './message-status.transitions';
-import { WebhookEvent } from './webhook-event.entity';
-import { WebhookEventStatus } from './webhook-event-status.enum';
-import { WebhooksService } from './webhooks.service';
+import { Message } from '../../messages/message.entity';
+import { MessageStatus } from '../../messages/message.enums';
+import { ProviderWebhookDto } from '../dto/provider-webhook.dto';
+import { PROVIDER_REPORTED_FAILED_REASON } from '../message-status.transitions';
+import { WebhookEvent } from '../webhook-event.entity';
+import { WebhookEventStatus } from '../webhook-event-status.enum';
+import { WebhooksService } from '../webhooks.service';
 
 describe('WebhooksService', () => {
   let webhookRepository: { findOne: jest.Mock; insert: jest.Mock };

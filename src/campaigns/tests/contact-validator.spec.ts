@@ -1,5 +1,5 @@
-import { ContactValidationStatus } from './campaign.enums';
-import { ContactInput, validateContactInput } from './contact-validator';
+import { ContactValidationStatus } from '../campaign.enums';
+import { ContactInput, validateContactInput } from '../contact-validator';
 
 const REQUIRED = ['nome', 'pedido'];
 

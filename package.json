@@ -9,12 +9,12 @@
   },
   "scripts": {
     "build": "nest build",
-    "format": "prettier --write \"{src,test}/**/*.ts\"",
+    "format": "prettier --write \"{src,tests}/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main.js",
-    "lint": "eslint \"{src,test}/**/*.ts\" --max-warnings=0",
+    "lint": "eslint \"{src,tests}/**/*.ts\" --max-warnings=0",
     "typeorm": "typeorm-ts-node-commonjs -d src/database/data-source.ts",
     "migration:generate": "npm run typeorm -- migration:generate",
     "migration:create": "typeorm-ts-node-commonjs migration:create",
@@ -24,7 +24,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "test:integration": "jest --config ./test/jest-integration.json --runInBand",
+    "test:integration": "jest --config ./tests/jest-integration.json --runInBand",
     "test:all": "npm test && npm run test:integration"
   },
   "dependencies": {
@@ -71,7 +71,7 @@
       "ts"
     ],
     "rootDir": "src",
-    "testRegex": ".*\\.spec\\.ts$",
+    "testRegex": ".*/tests/.*\\.spec\\.ts$",
     "transform": {
       "^.+\\.ts$": [
         "ts-jest",
@@ -85,6 +85,7 @@
       "!**/*.module.ts",
       "!main.ts",
       "!**/*.entity.ts",
+      "!**/tests/**",
       "!database/**"
     ],
     "coverageDirectory": "../coverage",

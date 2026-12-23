@@ -1,9 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { IsNull, Repository } from 'typeorm';
-import { Message } from '../messages/message.entity';
-import { MessageStatus } from '../messages/message.enums';
-import { MessageQueueService } from './message-queue.service';
-import { QueueReconcilerService } from './queue-reconciler.service';
+import { Message } from '../../messages/message.entity';
+import { MessageStatus } from '../../messages/message.enums';
+import { MessageQueueService } from '../message-queue.service';
+import { QueueReconcilerService } from '../queue-reconciler.service';
 
 describe('QueueReconcilerService', () => {
   let messageRepository: { find: jest.Mock };

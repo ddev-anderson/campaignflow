@@ -1,10 +1,10 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { DataSource, Repository } from 'typeorm';
-import { Campaign } from './campaign.entity';
-import { CampaignStatus, ContactValidationStatus } from './campaign.enums';
-import { CampaignsService } from './campaigns.service';
-import { Contact } from './contact.entity';
-import { AddContactsDto } from './dto/add-contacts.dto';
+import { Campaign } from '../campaign.entity';
+import { CampaignStatus, ContactValidationStatus } from '../campaign.enums';
+import { CampaignsService } from '../campaigns.service';
+import { Contact } from '../contact.entity';
+import { AddContactsDto } from '../dto/add-contacts.dto';
 
 describe('CampaignsService', () => {
   let campaignRepository: {

@@ -1,9 +1,9 @@
-import { MessageStatus } from '../messages/message.enums';
+import { MessageStatus } from '../../messages/message.enums';
 import {
   PROVIDER_REPORTED_FAILED_REASON,
   resolveWebhookStatusUpdate,
-} from './message-status.transitions';
-import { WebhookEventStatus } from './webhook-event-status.enum';
+} from '../message-status.transitions';
+import { WebhookEventStatus } from '../webhook-event-status.enum';
 
 describe('resolveWebhookStatusUpdate', () => {
   const receivedAt = new Date('2026-01-01T12:00:00.000Z');

@@ -1,16 +1,16 @@
 import { DelayedError, Job, UnrecoverableError } from 'bullmq';
 import { In, Repository } from 'typeorm';
-import { Message } from '../messages/message.entity';
-import { MessageStatus } from '../messages/message.enums';
+import { Message } from '../../messages/message.entity';
+import { MessageStatus } from '../../messages/message.enums';
 import {
   CircuitOpenError,
   ProviderPermanentError,
   ProviderTransientError,
-} from '../provider/provider.errors';
-import { ProviderService } from '../provider/provider.service';
-import { CampaignProgressService } from './campaign-progress.service';
-import { MessageProcessorService } from './message-processor.service';
-import { SendMessageJobData } from './queue.constants';
+} from '../../provider/provider.errors';
+import { ProviderService } from '../../provider/provider.service';
+import { CampaignProgressService } from '../campaign-progress.service';
+import { MessageProcessorService } from '../message-processor.service';
+import { SendMessageJobData } from '../queue.constants';
 
 describe('MessageProcessorService', () => {
   let messageRepository: { findOne: jest.Mock; update: jest.Mock };

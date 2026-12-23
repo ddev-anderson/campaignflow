@@ -1,6 +1,6 @@
 import { DataSource } from 'typeorm';
-import { RedisService } from '../redis/redis.service';
-import { HealthService } from './health.service';
+import { RedisService } from '../../redis/redis.service';
+import { HealthService } from '../health.service';
 
 describe('HealthService', () => {
   let dataSource: { query: jest.Mock };

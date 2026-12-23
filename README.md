@@ -122,20 +122,24 @@ Aplicação NestJS modular por domínio, sem camadas cerimoniais desnecessárias
 ```text
 src/
 ├── app.module.ts, app.setup.ts, main.ts   # composição, ValidationPipe + Swagger, bootstrap
-├── campaigns/    # Campaign, Contact, DTOs, validação de contatos, CRUD, início da campanha
-├── messages/     # Message, métricas e consultas de mensagens
-├── queue/        # fila BullMQ, worker, processor, reconciliador, conclusão da campanha
-├── provider/     # ProviderService, classificação de erros, CircuitBreaker, loader do fakeProvider
-├── webhooks/     # WebhookEvent, DTO, transições de status, serviço transacional
-├── health/       # GET /health (PostgreSQL + Redis)
+├── campaigns/    # Campaign, Contact, DTOs, validação, CRUD, início da campanha (+ tests/)
+├── messages/     # Message, métricas e consultas de mensagens (+ tests/)
+├── queue/        # fila BullMQ, worker, processor, reconciliador, conclusão da campanha (+ tests/)
+├── provider/     # ProviderService, erros, CircuitBreaker, loader do fakeProvider (+ tests/)
+├── webhooks/     # WebhookEvent, DTO, transições de status, serviço transacional (+ tests/)
+├── health/       # GET /health (PostgreSQL + Redis) (+ tests/)
 ├── redis/        # cliente ioredis para health check
-├── config/       # validação/normalização de variáveis de ambiente
-├── common/       # utilitários de template (extração e renderização)
+├── config/       # validação/normalização de variáveis de ambiente (+ tests/)
+├── common/       # utilitários de template (extração e renderização) (+ tests/)
 └── database/     # DataSource da CLI e migrations
-test/
+tests/
 ├── integration/  # suítes HTTP/banco/Redis reais
-└── utils/        # criação/migração do banco de teste, app de teste e polling
+├── utils/        # criação/migração do banco de teste, app de teste e polling
+├── jest-integration.json
+└── setup-integration.ts
 ```
+
+Os testes unitários ficam sempre em uma subpasta `tests/` dentro do domínio correspondente (`src/<domínio>/tests/*.spec.ts`); os testes de integração e seus utilitários ficam na pasta `tests/` na raiz.
 
 Responsabilidades principais:
 
@@ -207,7 +211,7 @@ Versões maiores foram fixadas em gerações estáveis e compatíveis com Node 1
 
 ### 2.8 Testes
 
-- **Unitários — 16 suítes, 195 testes, sem dependências externas (`npm test`).** O `fakeProvider` é substituído por mocks; repositórios, fila e relógio do Circuit Breaker são dublês.
+- **Unitários — 16 suítes, 195 testes, sem dependências externas (`npm test`).** Os arquivos ficam em `src/<domínio>/tests/*.spec.ts`. O `fakeProvider` é substituído por mocks; repositórios, fila e relógio do Circuit Breaker são dublês.
   - Contatos e campanhas: `contact-validator.spec.ts`, `campaigns.service.spec.ts`, `campaign-start.service.spec.ts`, `template.util.spec.ts`.
   - Processamento e fila: `message-processor.service.spec.ts`, `message-queue.service.spec.ts`, `queue-reconciler.service.spec.ts`, `campaign-progress.service.spec.ts`.
   - Provedor e resiliência: `provider.service.spec.ts`, `circuit-breaker.spec.ts`.
@@ -329,7 +333,7 @@ npm run lint
 - `npm test` executa 16 suítes / 195 testes unitários.
 - `npm run test:integration` executa 3 suítes / 14 testes com `--runInBand`. O helper de teste cria o banco `campaignflow_test` se necessário e roda as migrations; em um volume novo do Compose ele também é criado pelo script `docker/postgres/init/01-create-test-database.sql`.
 - Os testes de integração usam o banco `campaignflow_test` e o database `15` do Redis, e **truncam** as tabelas / removem jobs da fila entre cenários. Não aponte `TEST_DATABASE_URL` para dados que precise preservar. Overrides opcionais: `TEST_DATABASE_URL`, `TEST_REDIS_HOST`, `TEST_REDIS_PORT`, `TEST_REDIS_DB`.
-- Configurações usadas nos testes de integração: `FAKE_FAIL_RATE=0`, 3 tentativas, backoff de 50 ms, concorrência 2, Circuit Breaker com threshold 2 e reset de 2000 ms (ver `test/setup-integration.ts`).
+- Configurações usadas nos testes de integração: `FAKE_FAIL_RATE=0`, 3 tentativas, backoff de 50 ms, concorrência 2, Circuit Breaker com threshold 2 e reset de 2000 ms (ver `tests/setup-integration.ts`).
 
 ### 3.6 Endpoints
 

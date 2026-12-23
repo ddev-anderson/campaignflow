@@ -1,8 +1,8 @@
 import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
-import { Message } from '../messages/message.entity';
-import { buildDefaultJobOptions, MessageQueueService } from './message-queue.service';
-import { MESSAGE_QUEUE_NAME, SEND_MESSAGE_JOB_NAME } from './queue.constants';
+import { Message } from '../../messages/message.entity';
+import { buildDefaultJobOptions, MessageQueueService } from '../message-queue.service';
+import { MESSAGE_QUEUE_NAME, SEND_MESSAGE_JOB_NAME } from '../queue.constants';
 
 describe('MessageQueueService', () => {
   let mockQueue: { addBulk: jest.Mock; close: jest.Mock };

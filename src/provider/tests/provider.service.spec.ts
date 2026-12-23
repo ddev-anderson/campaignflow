@@ -1,11 +1,11 @@
-import { CircuitBreaker, CircuitState } from './circuit-breaker';
+import { CircuitBreaker, CircuitState } from '../circuit-breaker';
 import {
   CircuitOpenError,
   ProviderPermanentError,
   ProviderTransientError,
-} from './provider.errors';
-import { ProviderService } from './provider.service';
-import { MessageProvider } from './provider.types';
+} from '../provider.errors';
+import { ProviderService } from '../provider.service';
+import { MessageProvider } from '../provider.types';
 
 describe('ProviderService', () => {
   let now: number;

@@ -1,12 +1,12 @@
 import { NotFoundException } from '@nestjs/common';
 import { Repository } from 'typeorm';
-import { Campaign } from '../campaigns/campaign.entity';
-import { CampaignStatus } from '../campaigns/campaign.enums';
-import { Contact } from '../campaigns/contact.entity';
-import { CampaignInsightsService } from './campaign-insights.service';
-import { ListMessagesQueryDto } from './dto/list-messages-query.dto';
-import { Message } from './message.entity';
-import { MessageStatus } from './message.enums';
+import { Campaign } from '../../campaigns/campaign.entity';
+import { CampaignStatus } from '../../campaigns/campaign.enums';
+import { Contact } from '../../campaigns/contact.entity';
+import { CampaignInsightsService } from '../campaign-insights.service';
+import { ListMessagesQueryDto } from '../dto/list-messages-query.dto';
+import { Message } from '../message.entity';
+import { MessageStatus } from '../message.enums';
 
 describe('CampaignInsightsService', () => {
   let campaignRepository: { findOne: jest.Mock };

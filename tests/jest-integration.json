@@ -2,8 +2,8 @@
   "moduleFileExtensions": ["js", "json", "ts"],
   "rootDir": "..",
   "testEnvironment": "node",
-  "testRegex": "test/integration/.*\\.integration-spec\\.ts$",
-  "setupFiles": ["<rootDir>/test/setup-integration.ts"],
+  "testRegex": "tests/integration/.*\\.integration-spec\\.ts$",
+  "setupFiles": ["<rootDir>/tests/setup-integration.ts"],
   "transform": {
     "^.+\\.ts$": [
       "ts-jest",
