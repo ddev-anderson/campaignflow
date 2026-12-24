@@ -98,6 +98,7 @@ O Compose sobe PostgreSQL 16 e Redis 7 com health checks e volumes, aguarda ambo
 - Swagger UI: `http://localhost:3000/docs`
 - OpenAPI JSON: `http://localhost:3000/docs-json`
 - Health: `http://localhost:3000/health`
+- Interface front-end: `http://localhost:5173` (após iniciar com `cd front-end && npm start`)
 
 Para uma execução determinística sem falhas transitórias aleatórias do provedor:
 
@@ -338,13 +339,20 @@ curl -s http://localhost:3000/health
 
 Retorna `503` com `status: "error"` se PostgreSQL ou Redis estiverem indisponíveis.
 
-### Front-end (opcional)
+### Interface front-end
 
-O front-end em [`front-end/`](front-end/README.md) usa HTML, CSS e JavaScript puros, sem build e sem dependências. Com o backend no ar:
+O front-end em [`front-end/`](front-end/README.md) usa HTML, CSS e JavaScript puros, sem build e sem dependências. Com o backend no ar, em outro terminal:
 
 ```bash
 cd front-end
-npm start          # http://localhost:5173 (proxy para /campaigns e /health)
+npm start
+```
+
+Depois **abra no navegador: `http://localhost:5173`**.
+
+O servidor local faz proxy de `/campaigns` e `/health` para `http://localhost:3000` (configurável com `API_TARGET`; a porta com `PORT`). Para rodar os testes do front-end:
+
+```bash
 npm test           # 32 testes unitários
 ```
 
