@@ -4,6 +4,8 @@ API REST em Node.js/NestJS para criar campanhas de mensagens WhatsApp, cadastrar
 
 **Stack:** NestJS 10 · TypeScript · PostgreSQL 16 · TypeORM 0.3 · Redis 7 · BullMQ 5 · Jest · Swagger · Docker Compose.
 
+<img width="1918" height="869" alt="image" src="https://github.com/user-attachments/assets/840a2579-ceed-4062-b9f2-62e41e3cac8e" />
+
 ## 1. O Problema
  
 O CampaignFlow precisa permitir que uma empresa crie uma campanha com um template contendo variáveis (`{{nome}}`, `{{pedido}}` etc.), cadastre uma lista de contatos (que costuma vir de planilhas com erros), inicie o disparo e acompanhe cada mensagem.
