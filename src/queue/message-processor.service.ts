@@ -49,7 +49,9 @@ export class MessageProcessorService {
       throw new UnrecoverableError(`Message ${messageId} is missing campaign or contact`);
     }
 
-    const body = renderTemplate(message.campaign.messageTemplate, message.contact.variables ?? {});
+    const body =
+      message.body ??
+      renderTemplate(message.campaign.messageTemplate, message.contact.variables ?? {});
 
     const processingUpdate = await this.messageRepository.update(
       { id: message.id, status: In([MessageStatus.PENDING, MessageStatus.PROCESSING]) },

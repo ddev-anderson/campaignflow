@@ -103,9 +103,21 @@ describe('CampaignStartService', () => {
     const campaign = draftCampaign();
     txCampaignRepository.findOne.mockResolvedValue(campaign);
     txContactRepository.find.mockResolvedValue([
-      { id: 'contact-1', validationStatus: ContactValidationStatus.VALID },
-      { id: 'contact-2', validationStatus: ContactValidationStatus.INVALID },
-      { id: 'contact-3', validationStatus: ContactValidationStatus.VALID },
+      {
+        id: 'contact-1',
+        validationStatus: ContactValidationStatus.VALID,
+        variables: { nome: 'Ana' },
+      },
+      {
+        id: 'contact-2',
+        validationStatus: ContactValidationStatus.INVALID,
+        variables: { nome: 'Bruno' },
+      },
+      {
+        id: 'contact-3',
+        validationStatus: ContactValidationStatus.VALID,
+        variables: { nome: 'Carla' },
+      },
     ]);
 
     const result = await service.start('campaign-1');
@@ -118,12 +130,14 @@ describe('CampaignStartService', () => {
     expect(txMessageRepository.create).toHaveBeenNthCalledWith(1, {
       campaignId: 'campaign-1',
       contactId: 'contact-1',
+      body: 'Olá Ana',
       status: MessageStatus.PENDING,
       attempts: 0,
     });
     expect(txMessageRepository.create).toHaveBeenNthCalledWith(2, {
       campaignId: 'campaign-1',
       contactId: 'contact-3',
+      body: 'Olá Carla',
       status: MessageStatus.PENDING,
       attempts: 0,
     });

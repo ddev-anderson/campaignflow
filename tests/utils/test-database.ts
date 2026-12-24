@@ -1,4 +1,5 @@
 import { DataSource } from 'typeorm';
+import { AddMessageBody1797800000001 } from '../../src/database/migrations/1797800000001-AddMessageBody';
 import { InitialSchema1797800000000 } from '../../src/database/migrations/1797800000000-InitialSchema';
 
 export function getTestDatabaseUrl(): string {
@@ -47,7 +48,7 @@ export async function prepareTestDatabase(): Promise<void> {
   const dataSource = new DataSource({
     type: 'postgres',
     url: databaseUrl,
-    migrations: [InitialSchema1797800000000],
+    migrations: [InitialSchema1797800000000, AddMessageBody1797800000001],
     synchronize: false,
     migrationsRun: false,
   });

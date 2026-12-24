@@ -23,6 +23,7 @@ describe('MessageProcessorService', () => {
       id: 'message-1',
       campaignId: 'campaign-1',
       contactId: 'contact-1',
+      body: null,
       providerMessageId: null,
       status: MessageStatus.PENDING,
       attempts: 0,
@@ -103,6 +104,27 @@ describe('MessageProcessorService', () => {
     expect(campaignProgressService.completeIfFinished.mock.invocationCallOrder[0]).toBeGreaterThan(
       messageRepository.update.mock.invocationCallOrder[1],
     );
+  });
+
+  it('sends the persisted message body without rendering the template again', async () => {
+    messageRepository.findOne.mockResolvedValue(
+      baseMessage({
+        body: 'Olá João, seu pedido 12345 saiu para entrega.',
+        campaign: { messageTemplate: 'Template alterado {{nome}}' } as Message['campaign'],
+        contact: {
+          phone: '5511999999999',
+          variables: { nome: 'Outro' },
+        } as unknown as Message['contact'],
+      }),
+    );
+    providerService.sendMessage.mockResolvedValue({ providerMessageId: 'pm_fixed' });
+
+    await service.process(asJob(buildJob()));
+
+    expect(providerService.sendMessage).toHaveBeenCalledWith({
+      to: '5511999999999',
+      body: 'Olá João, seu pedido 12345 saiu para entrega.',
+    });
   });
 
   it('does not fail the send when the campaign completion check fails', async () => {

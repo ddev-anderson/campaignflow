@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { renderTemplate } from '../common/template.util';
 import { Message } from '../messages/message.entity';
 import { MessageStatus } from '../messages/message.enums';
 import { MessageQueueService } from '../queue/message-queue.service';
@@ -76,6 +77,7 @@ export class CampaignStartService {
         messageRepository.create({
           campaignId,
           contactId: contact.id,
+          body: renderTemplate(campaign.messageTemplate, contact.variables ?? {}),
           status: MessageStatus.PENDING,
           attempts: 0,
         }),

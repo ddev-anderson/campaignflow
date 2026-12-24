@@ -38,6 +38,13 @@ export class Message {
   @JoinColumn({ name: 'contact_id' })
   contact!: Contact;
 
+  /**
+   * Texto final renderizado (template + variáveis do contato) registrado no
+   * início da campanha, preservando exatamente o conteúdo enviado ao provedor.
+   */
+  @Column({ type: 'text', nullable: true })
+  body!: string | null;
+
   @Column({ name: 'provider_message_id', type: 'varchar', length: 255, nullable: true })
   providerMessageId!: string | null;
 

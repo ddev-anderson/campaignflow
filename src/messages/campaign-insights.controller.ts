@@ -21,6 +21,7 @@ const MESSAGE_EXAMPLE = {
   id: '4c5d6e7f-8a9b-4c1d-9e2f-3a4b5c6d7e8f',
   campaignId: '3f1c2a9e-8b7d-4c6f-9a1e-2d3c4b5a6f70',
   contactId: '8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d',
+  body: 'Olá João, seu pedido 12345 saiu para entrega.',
   providerMessageId: 'pm_8f2c1d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f',
   status: 'read',
   attempts: 1,
@@ -109,7 +110,7 @@ export class CampaignInsightsController {
   @ApiOperation({
     summary: 'Consulta uma mensagem específica da campanha',
     description:
-      'Retorna status, quantidade de tentativas, motivo da última falha, identificador no provedor e timestamps.',
+      'Retorna o texto final enviado (body), status, quantidade de tentativas, motivo da última falha, identificador no provedor e timestamps.',
   })
   @ApiParam({ name: 'id', description: 'ID da campanha (UUID)', format: 'uuid' })
   @ApiParam({ name: 'messageId', description: 'ID da mensagem (UUID)', format: 'uuid' })

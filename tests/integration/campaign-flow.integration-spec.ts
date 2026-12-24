@@ -11,6 +11,7 @@ interface MessageDto {
   id: string;
   campaignId: string;
   contactId: string;
+  body: string | null;
   providerMessageId: string | null;
   status: string;
   attempts: number;
@@ -287,10 +288,17 @@ describe('CampaignFlow API (integração)', () => {
       { phone: '5511999990005', variables: { nome: 'Extra', pedido: '1' } },
     ]).expect(409);
 
+    const expectedBodies = new Map([
+      ['5511999990001', 'Olá Ana, seu pedido 1001 saiu para entrega.'],
+      ['5511999990002', 'Olá Bruno, seu pedido 1002 saiu para entrega.'],
+      ['5511999990003', 'Olá Carla, seu pedido 1003 saiu para entrega.'],
+      ['551199990000', 'Olá Dora, seu pedido 1004 saiu para entrega.'],
+    ]);
     const sentPhones = ['5511999990001', '5511999990002', '5511999990003'];
     for (const phone of sentPhones) {
       const message = byPhone.get(phone)!;
       expect(message.status).toBe('sent');
+      expect(message.body).toBe(expectedBodies.get(phone));
       expect(message.providerMessageId).toMatch(/^pm_/);
       expect(message.attempts).toBe(1);
       expect(message.failureReason).toBeNull();
@@ -303,6 +311,7 @@ describe('CampaignFlow API (integração)', () => {
     const permanentFailure = byPhone.get('551199990000')!;
     expect(permanentFailure).toMatchObject({
       status: 'failed',
+      body: 'Olá Dora, seu pedido 1004 saiu para entrega.',
       attempts: 1,
       failureReason: 'invalid_number',
       providerMessageId: null,
@@ -476,6 +485,7 @@ describe('CampaignFlow API (integração)', () => {
     const detailA = await request(server).get(messageUrl(msgA.id)).expect(200);
     expect(detailA.body).toMatchObject({
       id: msgA.id,
+      body: 'Olá Ana, seu pedido 1001 saiu para entrega.',
       status: 'read',
       attempts: 1,
       failureReason: null,
@@ -507,6 +517,7 @@ describe('CampaignFlow API (integração)', () => {
     const detailD = await request(server).get(messageUrl(msgD.id)).expect(200);
     expect(detailD.body).toMatchObject({
       id: msgD.id,
+      body: 'Olá Dora, seu pedido 1004 saiu para entrega.',
       status: 'failed',
       attempts: 1,
       failureReason: 'invalid_number',
