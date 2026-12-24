@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#fbfbfa" />
+    <meta
+      name="description"
+      content="CampaignFlow — crie campanhas, importe contatos de planilhas e acompanhe cada envio."
+    />
+    <title>CampaignFlow</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/tokens.css" />
+    <link rel="stylesheet" href="./css/layout.css" />
+    <link rel="stylesheet" href="./css/components.css" />
+    <link rel="stylesheet" href="./css/views.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#app">Pular para o conteúdo</a>
+
+    <div class="announcement-bar">
+      <div class="container announcement-inner">
+        <span class="announcement-tag">API</span>
+        <span class="announcement-text">Envios assíncronos com métricas em tempo real</span>
+        <a class="announcement-link" href="#/">
+          Acompanhar campanhas
+          <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </div>
+
+    <header class="app-header">
+      <div class="container header-inner">
+        <a class="brand" href="#/" aria-label="CampaignFlow — ir para o início">
+          <span id="brand-mark-host" class="brand-mark-host"></span>
+          <span class="brand-name">CampaignFlow</span>
+        </a>
+
+        <nav class="main-nav" aria-label="Navegação principal">
+          <a class="nav-link" href="#/" data-nav="campaigns">Campanhas</a>
+          <a
+            class="nav-link"
+            href="http://localhost:3000/docs"
+            target="_blank"
+            rel="noreferrer"
+          >
+            API
+          </a>
+        </nav>
+
+        <div class="header-actions">
+          <span
+            id="api-health"
+            class="health-pill is-checking"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="health-dot" aria-hidden="true"></span>
+            <span id="api-health-label">Verificando API…</span>
+          </span>
+          <a class="btn btn-primary btn-sm" href="#/campanhas/nova">
+            <span id="new-campaign-icon" class="btn-icon-slot" aria-hidden="true"></span>
+            Nova campanha
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="app" class="app-main" tabindex="-1"></main>
+
+    <footer class="app-footer">
+      <span>CampaignFlow · interface para a API de campanhas</span>
+      <span>NestJS · PostgreSQL · Redis · BullMQ · Webhooks</span>
+    </footer>
+
+    <div id="toast-root" class="toast-viewport" aria-live="polite" aria-atomic="false"></div>
+    <div id="overlay-root"></div>
+
+    <script src="./vendor/xlsx.full.min.js"></script>
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+telefone;nome;pedido
+5511999990101;João Pereira;2001
+5511999990101;João Duplicado;2002
+12345;Ana Inválida;2003
+;Sem Telefone;2004
+5511999990104;Pedro Sem Pedido;
+5511999990105;Maria Válida;2005
