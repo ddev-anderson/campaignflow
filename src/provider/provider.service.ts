@@ -48,7 +48,7 @@ export class ProviderService {
         throw new ProviderPermanentError(message, status);
       }
 
-      this.circuitBreaker.onFailure();
+      this.circuitBreaker.onFailure(); // linha 51 — 503/rede: falha transitória
       throw new ProviderTransientError(message, status);
     }
 

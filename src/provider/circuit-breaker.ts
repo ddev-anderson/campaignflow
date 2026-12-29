@@ -31,10 +31,10 @@ export type CircuitAcquireResult =
  *   circuito; falha reabre por mais resetTimeoutMs.
  */
 export class CircuitBreaker {
-  private state: CircuitState = CircuitState.CLOSED;
-  private consecutiveFailures = 0;
-  private openedAt: number | null = null;
-  private probeInFlight = false;
+  private state: CircuitState = CircuitState.CLOSED; // CLOSED | OPEN | HALF_OPEN
+  private consecutiveFailures = 0;                   // falhas transitórias consecutivas
+  private openedAt: number | null = null;            // timestamp de quando abriu (Date.now)
+  private probeInFlight = false;                     // já existe chamada de teste em HALF_OPEN?
 
   private readonly failureThreshold: number;
   private readonly resetTimeoutMs: number;
