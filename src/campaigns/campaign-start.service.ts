@@ -42,6 +42,8 @@ export class CampaignStartService {
    * permanecem pending com queuedAt nulo e o reconciliador as enfileira depois.
    */
   async start(campaignId: string): Promise<StartCampaignResponse> {
+    this.logger.log(`Starting campaign ${campaignId}`);
+
     const result = await this.dataSource.transaction(async (manager) => {
       const campaignRepository = manager.getRepository(Campaign);
       const contactRepository = manager.getRepository(Contact);
@@ -107,6 +109,11 @@ export class CampaignStartService {
           }`,
       );
     }
+
+    this.logger.log(
+      `Campaign ${campaignId} started: ${result.messageIds.length} messages created, ` +
+        `${jobsEnqueued} jobs enqueued`,
+    );
 
     return {
       campaignId,

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Message } from '../messages/message.entity';
 import { MessageStatus } from '../messages/message.enums';
@@ -26,7 +26,27 @@ export function isUniqueViolation(error: unknown): boolean {
 
 @Injectable()
 export class WebhooksService {
+  private readonly logger = new Logger(WebhooksService.name);
+
   constructor(private readonly dataSource: DataSource) {}
+
+  private logResult(eventId: string, result: ProviderWebhookResult): void {
+    if (result.duplicate) {
+      this.logger.log(`Webhook event ${eventId} ignored: duplicate`);
+      return;
+    }
+
+    if (!result.applied) {
+      this.logger.log(
+        `Webhook event ${eventId} not applied: message ${result.messageId} remains ${result.status}`,
+      );
+      return;
+    }
+
+    this.logger.log(
+      `Webhook event ${eventId} applied: message ${result.messageId} -> ${result.status}`,
+    );
+  }
 
   /**
    * Processa um evento do provedor em uma única transação:
@@ -41,8 +61,13 @@ export class WebhooksService {
    *   (o perdedor recebe 23505, tem a transação revertida e é tratado como duplicado).
    */
   async handle(dto: ProviderWebhookDto): Promise<ProviderWebhookResult> {
+    this.logger.log(
+      `Webhook received: eventId=${dto.event_id} status=${dto.status} ` +
+        `providerMessageId=${dto.provider_message_id}`,
+    );
+
     try {
-      return await this.dataSource.transaction(async (manager) => {
+      const result = await this.dataSource.transaction(async (manager) => {
         const webhookEventRepository = manager.getRepository(WebhookEvent);
         const messageRepository = manager.getRepository(Message);
 
@@ -99,14 +124,30 @@ export class WebhooksService {
           status: update.status,
         };
       });
+
+      this.logResult(dto.event_id, result);
+      return result;
     } catch (error) {
       if (isUniqueViolation(error)) {
-        return {
+        const result: ProviderWebhookResult = {
           eventId: dto.event_id,
           duplicate: true,
           applied: false,
         };
+        this.logResult(dto.event_id, result);
+        return result;
       }
+
+      if (error instanceof NotFoundException) {
+        this.logger.warn(`Webhook event ${dto.event_id} rejected: ${error.message}`);
+      } else {
+        this.logger.error(
+          `Webhook event ${dto.event_id} failed: ${
+            error instanceof Error ? error.message : 'unknown error'
+          }`,
+        );
+      }
+
       throw error;
     }
   }

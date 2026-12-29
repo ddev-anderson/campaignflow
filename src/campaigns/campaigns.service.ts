@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { extractTemplateVariables } from '../common/template.util';
@@ -19,6 +19,8 @@ export interface AddContactsResponse {
 
 @Injectable()
 export class CampaignsService {
+  private readonly logger = new Logger(CampaignsService.name);
+
   constructor(
     @InjectRepository(Campaign) private readonly campaignRepository: Repository<Campaign>,
     @InjectRepository(Contact) private readonly contactRepository: Repository<Contact>,
@@ -26,6 +28,8 @@ export class CampaignsService {
   ) {}
 
   async create(dto: CreateCampaignDto): Promise<Campaign> {
+    this.logger.log(`Creating campaign "${dto.name}"`);
+
     const campaign = this.campaignRepository.create({
       name: dto.name,
       messageTemplate: dto.messageTemplate,
@@ -33,7 +37,10 @@ export class CampaignsService {
       totalContacts: 0,
     });
 
-    return this.campaignRepository.save(campaign);
+    const saved = await this.campaignRepository.save(campaign);
+    this.logger.log(`Campaign ${saved.id} created`);
+
+    return saved;
   }
 
   findAll(): Promise<Campaign[]> {
@@ -56,7 +63,9 @@ export class CampaignsService {
    * que contatos sejam adicionados enquanto a campanha é iniciada.
    */
   async addContacts(campaignId: string, dto: AddContactsDto): Promise<AddContactsResponse> {
-    return this.dataSource.transaction(async (manager) => {
+    this.logger.log(`Adding ${dto.contacts.length} contacts to campaign ${campaignId}`);
+
+    const result = await this.dataSource.transaction(async (manager) => {
       const campaignRepository = manager.getRepository(Campaign);
       const contactRepository = manager.getRepository(Contact);
 
@@ -123,5 +132,12 @@ export class CampaignsService {
         contacts: savedContacts,
       };
     });
+
+    this.logger.log(
+      `Campaign ${campaignId}: ${result.total} contacts added ` +
+        `(${result.valid} valid, ${result.invalid} invalid)`,
+    );
+
+    return result;
   }
 }
